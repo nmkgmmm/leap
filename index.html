@@ -132,6 +132,11 @@ button{cursor:pointer}
 
 /* dialogs */
 dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);padding:0;width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+html.dlg-open,html.dlg-open body{overflow:hidden;overscroll-behavior:none}
+body.dlg-lock{position:fixed;left:0;right:0;width:100%}
+#dQuiz{width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;margin:0;box-shadow:none;background:var(--bg);overscroll-behavior:contain}
+#dQuiz .dlg{max-width:680px;margin:0 auto;height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+dialog .dlg{overscroll-behavior:contain}
 dialog::backdrop{background:rgba(20,16,12,.55)}
 .dlg{padding:22px;overflow:auto;max-height:calc(100dvh - 24px)}
 .dlg h2{margin:0 0 4px;font-family:var(--f-jp-serif);font-size:1.4rem}
@@ -587,10 +592,25 @@ $("#list").addEventListener("click",function(ev){
 });
 
 /* ---------- dialogs ---------- */
-function openDlg(d){if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","")}
+var scrollY0=0;
+function lockScroll(){
+  if(document.body.classList.contains("dlg-lock"))return;
+  scrollY0=window.pageYOffset||document.documentElement.scrollTop||0;
+  document.documentElement.classList.add("dlg-open");
+  document.body.style.top=(-scrollY0)+"px";document.body.classList.add("dlg-lock");
+}
+function unlockScroll(){
+  if(document.querySelector("dialog[open]"))return;
+  if(!document.body.classList.contains("dlg-lock"))return;
+  document.body.classList.remove("dlg-lock");document.body.style.top="";
+  document.documentElement.classList.remove("dlg-open");
+  window.scrollTo(0,scrollY0);
+}
+document.querySelectorAll("dialog").forEach(function(d){d.addEventListener("close",unlockScroll);d.addEventListener("cancel",function(){setTimeout(unlockScroll,0)})});
+function openDlg(d){lockScroll();if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");var b=d.querySelector(".dlg");if(b)b.scrollTop=0}
 document.addEventListener("click",function(e){
   if(e.target.closest("[data-close]")){var d=e.target.closest("dialog");if(d)d.close()}
-  else if(e.target.tagName==="DIALOG")e.target.close();
+  else if(e.target.tagName==="DIALOG"&&e.target.id!=="dQuiz")e.target.close();
 });
 var toastT;
 function toast(msg){var t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true},2200)}
@@ -641,6 +661,7 @@ function makeQ(w){
 }
 function renderQuiz(){
   var el=$("#quizBody"), c=qz.cfg;
+  el.scrollTop=0;
   if(qz.phase==="setup"){
     var radio=function(name,val,label,cur){return '<label class="opt"><input type="radio" name="'+name+'" value="'+val+'"'+(cur===val?" checked":"")+'><span>'+label+'</span></label>'};
     el.innerHTML='<div class="dhead"><div><h2>暗記テスト</h2><p class="lead">4択で出題します。正誤は「レポート」に記録されます。</p></div><button class="x" type="button" data-close aria-label="閉じる">×</button></div>'+
